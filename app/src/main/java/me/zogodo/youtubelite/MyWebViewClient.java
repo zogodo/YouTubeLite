@@ -125,25 +125,7 @@ public class MyWebViewClient extends WebViewClient
                     + finishedUrl + " -> " + currentUrl);
             return;
         }
-        view.evaluateJavascript(MyWebView.myJs + "\n;'ZL_OK';", new ValueCallback<String>()
-        {
-            @Override
-            public void onReceiveValue(String value)
-            {
-                Log.e("zzz " + mywebview.hashCode(), "inject result " + value + " " + finishedUrl);
-                if (!INJECT_OK.equals(value) && retry > 0)
-                {
-                    view.postDelayed(new Runnable()
-                    {
-                        @Override
-                        public void run()
-                        {
-                            injectMyJs(view, finishedUrl, retry - 1);
-                        }
-                    }, 500);
-                }
-            }
-        });
+        view.evaluateJavascript(MyWebView.myJs + "\n;'ZL_OK';", null);
     }
 
     /* 去掉 #锚点再比较，避免因 fragment 不同误判为换页 */

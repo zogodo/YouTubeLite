@@ -17,7 +17,7 @@ function ToBlankLoop() {
         return;
     }
     window.removeEventListener("scroll", ToBlank);
-    setTimeout(ToBlankLoop, 100);   /* 不要用字符串形式,会被 CSP 的 unsafe-eval 拦截 */
+    setTimeout(ToBlankLoop, 1000);   /* 不要用字符串形式,会被 CSP 的 unsafe-eval 拦截 */
 }
 ToBlankLoop();
 
@@ -74,7 +74,7 @@ var QUALITIES =  ['auto', 'tiny', 'small', 'medium', 'large', 'hd720', 'hd1080',
 function SetQuality() {
     if (window.location.pathname != "/watch") {
         /*window.java.toast("SetQuality 1: not /watch");*/
-        clearInterval(timer2);
+        /*clearInterval(timer2);*/
         return;
     }
     var movie_player = document.getElementById("movie_player");
@@ -83,11 +83,11 @@ function SetQuality() {
     if (movie_player != null) {
         movie_player.setPlaybackQualityRange("hd720");
         window.java.toast("SetQuality 3");
-        clearInterval(timer2);
+        /*clearInterval(timer2);*/
         return;
     }
 }
-var timer2 = setInterval(SetQuality, 3500);
+/*var timer2 = setInterval(SetQuality, 3500);*/
 
 
 /*暂停播放接口*/
