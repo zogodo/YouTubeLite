@@ -35,6 +35,7 @@ public class MainActivity extends Activity
             dataString = dataString.replaceAll("://z/", "://");
             indexUrl = dataString;
         }
+        //indexUrl = "https://m.youtube.com/watch?v=fzQ6gRAEoy0&ra=m"; //测试用,直接打开视频页
         Log.e("zurl", indexUrl, null);
 
         webView = new MyWebView();
