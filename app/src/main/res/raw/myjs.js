@@ -17,7 +17,7 @@ function ToBlankLoop() {
         return;
     }
     window.removeEventListener("scroll", ToBlank);
-    setTimeout("ToBlankLoop()", 100);
+    setTimeout(ToBlankLoop, 100);   /* 不要用字符串形式,会被 CSP 的 unsafe-eval 拦截 */
 }
 ToBlankLoop();
 

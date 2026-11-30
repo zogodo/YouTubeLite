@@ -101,11 +101,70 @@ public class MyWebViewClient extends WebViewClient
         super.onLoadResource(view, url);
     }
 
+    private static final String INJECT_OK = "\"ZL_OK\"";   /* evaluateJavascript 返回的是 JSON 字符串 */
+    private static final int INJECT_MAX_RETRY = 2;
+
+    /* 注入 myjs.js。
+       不能用 loadUrl("javascript:...")：那是 URL 通道，会做百分号解码，
+       而且脚本抛异常时没有任何反馈。evaluateJavascript 能把执行结果带回来：
+       末尾的 'ZL_OK' 能返回说明整段跑完；返回 null 说明中途抛异常或语法错误。
+       onPageFinished 在重定向/连续导航时可能滞后触发，所以先校验当前 URL，
+       失败再有限次重试。 */
+    private void injectMyJs(final WebView view, final String finishedUrl, final int retry)
+    {
+        if (MyWebView.myJs == null || MyWebView.myJs.length() == 0)
+        {
+            Log.e("zzz " + mywebview.hashCode(), "inject skipped, myJs is empty");
+            return;
+        }
+        String currentUrl = view.getUrl();
+        if (finishedUrl != null && currentUrl != null && !sameDocument(currentUrl, finishedUrl))
+        {
+            /* 页面已经跳到别的地址，这次要注入的文档已不存在，丢弃 */
+            Log.e("zzz " + mywebview.hashCode(), "inject skipped, url changed: "
+                    + finishedUrl + " -> " + currentUrl);
+            return;
+        }
+        view.evaluateJavascript(MyWebView.myJs + "\n;'ZL_OK';", new ValueCallback<String>()
+        {
+            @Override
+            public void onReceiveValue(String value)
+            {
+                Log.e("zzz " + mywebview.hashCode(), "inject result " + value + " " + finishedUrl);
+                if (!INJECT_OK.equals(value) && retry > 0)
+                {
+                    view.postDelayed(new Runnable()
+                    {
+                        @Override
+                        public void run()
+                        {
+                            injectMyJs(view, finishedUrl, retry - 1);
+                        }
+                    }, 500);
+                }
+            }
+        });
+    }
+
+    /* 去掉 #锚点再比较，避免因 fragment 不同误判为换页 */
+    private static boolean sameDocument(String a, String b)
+    {
+        if (a == null || b == null)
+        {
+            return a == b;
+        }
+        int ia = a.indexOf('#');
+        int ib = b.indexOf('#');
+        if (ia >= 0) a = a.substring(0, ia);
+        if (ib >= 0) b = b.substring(0, ib);
+        return a.equals(b);
+    }
+
     @TargetApi(Build.VERSION_CODES.KITKAT)
     public void onPageFinished(WebView view, String url)
     {
         Log.e("zzz " + mywebview.hashCode(), "onPageFinished " + url);
-        this.mywebview.loadUrl("javascript:" + MyWebView.myJs);
+        injectMyJs(view, url, INJECT_MAX_RETRY);
         this.mywebview.injectCSS();
 
         CookieManager cookieManager = CookieManager.getInstance();
@@ -115,7 +174,7 @@ public class MyWebViewClient extends WebViewClient
         CookieTool.SaveCookie(MainActivity.me, cookieStr, domain);
 
         //打开视频/短视频页后就更新媒体通知的标题/频道名/封面(不用等退到后台)
-        //myjs.js 是通过 loadUrl 注入执行的,所以稍等片刻再取,取不到则在方法内部重试
+        //myjs.js 是通过 evaluateJavascript 异步注入执行的,所以稍等片刻再取,取不到则在方法内部重试
         if (url != null && (url.contains("/watch") || url.contains("/shorts")))
         {
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable()

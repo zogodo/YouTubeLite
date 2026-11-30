@@ -4,30 +4,47 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
 
 public class CookieTool
 {
     public static String RawFileToString(Context act, int file_id)
     {
         //读取Raw文件成字符串
+        //注意:不能只 read() 一次——read 不保证填满缓冲区,文件大时还会被截断,
+        //截断后的 JS 是语法错误,整段都不会执行,所以要循环读到 EOF
         InputStream is = act.getResources().openRawResource(file_id);
-        byte[] buffer = new byte[65536];
-        int count = 0;
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
         try
         {
-            count = is.read(buffer);
+            int count;
+            while ((count = is.read(buffer)) != -1)
+            {
+                baos.write(buffer, 0, count);
+            }
         }
         catch (IOException e)
         {
             e.printStackTrace();
         }
-        return new String(Arrays.copyOfRange(buffer, 0, count));
+        finally
+        {
+            try
+            {
+                is.close();
+            }
+            catch (IOException e)
+            {
+                e.printStackTrace();
+            }
+        }
+        return new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     public static void SaveCookie(Context ctt, String cookieStr, String domain)
