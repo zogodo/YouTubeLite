@@ -252,45 +252,13 @@ function CollectVideoTimes(obj) {
 }
 
 /*移动端 watch 页是服务端渲染,初始数据里已带相关视频*/
+function UpdateTimeMapAndAddTime() {
 if (window.ytInitialData != null) { CollectVideoTimes(window.ytInitialData); }
 if (window.ytInitialPlayerResponse != null) { CollectVideoTimes(window.ytInitialPlayerResponse); }
-
-/*拦截 /youtubei/v1/next、/browse 响应:滚动加载更多相关视频时也能拿到发布时间*/
-(function () {
-    var realFetch = window.fetch;
-    if (typeof realFetch == "function") {
-        window.fetch = function () {
-            var p = realFetch.apply(this, arguments);
-            var url = "";
-            try {
-                url = typeof arguments[0] == "string" ? arguments[0] : (arguments[0] && arguments[0].url) || "";
-            } catch (e) { }
-            if (url.indexOf("/youtubei/v1/") != -1) {
-                p.then(function (resp) {
-                    try {
-                        resp.clone().json().then(function (json) { CollectVideoTimes(json); }).catch(function () { });
-                    } catch (e) { }
-                }).catch(function () { });
-            }
-            return p;
-        };
-    }
-    var realOpen = XMLHttpRequest.prototype.open;
-    var realSend = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.open = function (method, url) {
-        this.__zlUrl = url;
-        return realOpen.apply(this, arguments);
-    };
-    XMLHttpRequest.prototype.send = function () {
-        var self = this;
-        if (self.__zlUrl && self.__zlUrl.indexOf("/youtubei/v1/") != -1) {
-            self.addEventListener("load", function () {
-                try { CollectVideoTimes(JSON.parse(self.responseText)); } catch (e) { }
-            });
-        }
-        return realSend.apply(this, arguments);
-    };
-})();
+window.java.toast(window.location.href + " UpdateTimeMapAndAddTime __videoTimeMap: " + Object.keys(__videoTimeMap).length);
+/*此时__videoTimeMap并没有更新*/
+AddPublishTimeToRelated();
+}
 
 /*从链接里取 videoId*/
 function GetVideoIdFromHref(href) {
@@ -302,6 +270,7 @@ function GetVideoIdFromHref(href) {
 function AddPublishTimeToRelated() {
     if (window.location.pathname != "/watch") { return; }
     var items = document.querySelectorAll("ytm-video-with-context-renderer");
+    window.java.toast(window.location.href + " AddPublishTimeToRelated items.length=" + items.length);
     for (var i = 0; i < items.length; i++) {
         var item = items[i];
         if (item.querySelector('[data-zl-time]')) { continue; }   /*已注入过*/
@@ -336,6 +305,6 @@ function AddPublishTimeToRelated() {
         byline.appendChild(ts);
     }
 }
-setInterval(AddPublishTimeToRelated, 1000);
+setInterval(UpdateTimeMapAndAddTime, 5000);
 
 
