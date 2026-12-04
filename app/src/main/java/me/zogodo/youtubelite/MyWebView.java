@@ -402,6 +402,50 @@ public class MyWebView extends WebView
         downloadAndSave(ctx, imageUrl);
     }
 
+    /*把Google图床的图片URL换成原图地址。
+      YouTube动态(社区帖子)/头像的图片是 yt3.ggpht.com、*.googleusercontent.com 的地址,
+      形如  https://yt3.ggpht.com/xxxx=w640-h640-s-no
+      末尾 "=..." 是尺寸/裁剪参数,整段去掉得到的就是原图。
+      非这类地址原样返回。*/
+    public static String ToOriginalImageUrl(String url)
+    {
+        if (url == null) { return null; }
+        try
+        {
+            if (!(url.contains("ggpht.com") || url.contains("googleusercontent.com")))
+            {
+                return url;
+            }
+            int q = url.indexOf('?');
+            String path = q >= 0 ? url.substring(0, q) : url;
+            String query = q >= 0 ? url.substring(q) : "";
+            int slash = path.lastIndexOf('/');
+            /*取最后一段路径里的"第一个"=:参数可能是 =s640-rw-nd-v1,
+              也可能是 =s400-c-fcrop64=1,0000...-rw-nd-v1(里面还有第二个=).
+              整段参数换成 =s0 —— Google图床里 s0=原图尺寸(实测:
+              动态图片 =s400-c-fcrop64=... → 原图; 头像 =s32-... → 原图;
+              横幅 =w1060-... → 2560x1440 原图). 注意去掉参数不等于原图,
+              无参数时返回的是默认小图.*/
+            int eq = path.indexOf('=', slash + 1);
+            String orig;
+            if (eq > slash)
+            {
+                orig = path.substring(0, eq) + "=s0" + query;
+            }
+            else
+            {
+                /*没有尺寸参数:补上 =s0,否则是默认小图*/
+                orig = path + "=s0" + query;
+            }
+            Log.e("saveimg", "original: " + url + " -> " + orig);
+            return orig;
+        }
+        catch (Exception e)
+        {
+            return url;
+        }
+    }
+
     public static void downloadAndSave(final Context ctx, final String imageUrl)
     {
         new Thread(new Runnable()
@@ -411,31 +455,65 @@ public class MyWebView extends WebView
             {
                 try
                 {
-                    URL url = new URL(imageUrl);
-                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                    conn.setConnectTimeout(10000);
-                    conn.setReadTimeout(15000);
-                    conn.setRequestProperty("Referer", "https://www.youtube.com/");
-                    conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    InputStream is = conn.getInputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = is.read(buf)) != -1)
-                    {
-                        baos.write(buf, 0, n);
-                    }
-                    is.close();
-                    byte[] data = baos.toByteArray();
+                    /*优先下载原图;原图取不到(如参数不合法/404)再退回长按拿到的URL*/
+                    String origUrl = ToOriginalImageUrl(imageUrl);
+                    java.util.ArrayList<String> cand = new java.util.ArrayList<>();
+                    if (origUrl != null && origUrl.length() > 0) { cand.add(origUrl); }
+                    if (imageUrl != null && imageUrl.length() > 0 && !cand.contains(imageUrl)) { cand.add(imageUrl); }
+
+                    byte[] data = null;
                     String ext = "jpg";
-                    String contentType = conn.getContentType();
-                    if (contentType != null)
+                    String usedUrl = null;
+                    for (int i = 0; i < cand.size(); i++)
                     {
-                        if (contentType.contains("png")) ext = "png";
-                        else if (contentType.contains("gif")) ext = "gif";
-                        else if (contentType.contains("webp")) ext = "webp";
+                        String cu = cand.get(i);
+                        try
+                        {
+                            URL url = new URL(cu);
+                            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                            conn.setConnectTimeout(10000);
+                            conn.setReadTimeout(15000);
+                            conn.setRequestProperty("Referer", "https://www.youtube.com/");
+                            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                            int code = conn.getResponseCode();
+                            if (code < 200 || code >= 300)
+                            {
+                                Log.e("saveimg", "http " + code + " -> " + cu);
+                                continue;
+                            }
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            InputStream is = conn.getInputStream();
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = is.read(buf)) != -1)
+                            {
+                                baos.write(buf, 0, n);
+                            }
+                            is.close();
+                            byte[] d = baos.toByteArray();
+                            if (d == null || d.length == 0)
+                            {
+                                continue;
+                            }
+                            data = d;
+                            usedUrl = cu;
+                            ext = "jpg";
+                            String contentType = conn.getContentType();
+                            if (contentType != null)
+                            {
+                                if (contentType.contains("png")) ext = "png";
+                                else if (contentType.contains("gif")) ext = "gif";
+                                else if (contentType.contains("webp")) ext = "webp";
+                            }
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.e("saveimg", "download err " + cu + " " + ex);
+                        }
                     }
-                    final boolean ok = saveToGallery(ctx, data, ext);
+                    Log.e("saveimg", "used url: " + usedUrl + " size=" + (data == null ? 0 : data.length));
+                    final boolean ok = data != null && saveToGallery(ctx, data, ext);
                     MainActivity.me.runOnUiThread(new Runnable()
                     {
                         @Override
