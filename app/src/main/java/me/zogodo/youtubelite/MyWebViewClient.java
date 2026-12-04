@@ -44,8 +44,10 @@ public class MyWebViewClient extends WebViewClient
     }
 
     // 广告相关请求的 URL 匹配子串(第一层拦截,返回空响应中断广告脚本/图片/上报)
-    // NOTE: 不要加 youtubei/v1/player 等会影响页面正常功能的接口
+    // NOTE: 不要加 youtubei/v1/player 等会影响页面正常功能的接口;
+    //       也不要加 xvideos/pornhub 的媒体CDN(xvideos-cdn.com、phncdn.com、cdn77.org 等)
     private static final String[] adUrlPatterns = {
+            // ---- YouTube ----
             "googleads.g.doubleclick.net",
             "pubads.g.doubleclick.net",
             "adservice.google.com",
@@ -60,11 +62,55 @@ public class MyWebViewClient extends WebViewClient
             "youtube.com/youtubei/v1/player/ad_break",
             "ads.youtube.com",
             "youtube.com/api/stats/qoe",
-            // XVideos 和 Pornhub 共用的广告网络
-            "trafficjunky.net",
-            "exoclick.com",
+
+            // ---- XVideos / Pornhub 专用广告域名 ----
+            "ads.xvideos.com",
+            "xvideos.com/ads",                     // xvideos 站内广告位/接口
+            "ads.pornhub.com",
+            "pornhub.com/ads/",
+            "pornhub.com/ad/",                     // 广告跳转
+            "pornhub.com/api/v1/ad",               // 站内广告接口
+
+            // ---- 这两家常用的第三方广告网络(两者共用) ----
+            "trafficjunky.net",                    // Pornhub 系(TrafficJunky)广告调度
+            "trafficjunky.com",
+            "tsyndicate.com",                      // TrafficJunky 流量
+            "realsrv.com",                         // TrafficJunky 广告素材
+            "realsrvcdn.com",
+            "adtng.com",                           // TrafficJunky 广告素材CDN
+            "exoclick.com",                        // XVideos 系广告
+            "exosrv.com",
+            "exdynsrv.com",
+            "mxcontent.net",                       // exoclick 广告素材CDN
             "juicyads.com",
-            "adserver."
+            "adnium.com",                          // 弹窗(popunder)
+            "popads.net",                          // 弹窗
+            "popcash.net",
+            "ero-advertising.com",
+            "adserver.",                           // 常见广告服务器主机名前缀
+            "clickadu.com",
+            "hilltopads.net",
+            "adsterra.com",
+
+            // ---- 常见程序化广告/追踪(通用) ----
+            "adnxs.com",
+            "bidswitch.net",
+            "rubiconproject.com",
+            "pubmatic.com",
+            "openx.net",
+            "criteo.com",
+            "taboola.com",
+            "outbrain.com",
+            "smartadserver.com",
+            "adform.net",
+            "casalemedia.com",
+            "sharethrough.com",
+            "yieldmo.com",
+            "spotxchange.com",
+            "springserve.com",
+            "teads.tv",
+            "amazon-adsystem.com",
+            "media.net"
     };
 
     @Override
@@ -133,19 +179,17 @@ public class MyWebViewClient extends WebViewClient
         view.evaluateJavascript(MyWebView.myJs + "\n;" + ADULT_SITE_AD_FILTER_JS + "\n;'ZL_OK';", null);
     }
 
-    /* EasyList cosmetic filters are not evaluated by this app; hide common ad slots
-       on the two requested sites. A MutationObserver covers dynamically inserted ads. */
+    /* 只在这两个站点上隐藏常见广告位容器(请求层拦截之外的兜底)。
+       CSS 属性选择器统一用单引号,避免在 Java 字符串里反复转义双引号 */
     private static final String ADULT_SITE_AD_FILTER_JS = "(function(){"
             + "var h=location.hostname.toLowerCase();"
-            // XVideos 页面广告元素选择器
-            + "var xv='xvideos.com';"
-            // Pornhub 页面广告元素选择器
-            + "var ph='pornhub.com';"
+            + "var xv='xvideos.com',ph='pornhub.com';"
             + "if(!(h===xv||h.endsWith('.'+xv)||h===ph||h.endsWith('.'+ph)))return;"
-            + "var s='[id^=\\\"ad\\\" i],[class*=\\\"-ad-\\\" i],[class*=\\\"advert\\\" i],[id*=\\\"advert\\\" i],"
-            + "iframe[src*=\\\"trafficjunky\\"],iframe[src*=\\\"exoclick\\"],iframe[src*=\\\"juicyads\\"],"
-            + "[class*=\\\"ad-link\\"],[id*=\\\"adcontainer\\" i],[class*=\\\"ad-container\\" i]';"
-            + "var style=document.createElement('style');style.textContent=s+'{display:none!important;visibility:hidden!important}';"
+            + "var s=\"[id^='ad' i],[class*='-ad-' i],[class*='advert' i],[id*='advert' i],"
+            + "iframe[src*='trafficjunky'],iframe[src*='exoclick'],iframe[src*='juicyads'],"
+            + "[class*='ad-link'],[id*='adcontainer' i],[class*='ad-container' i]\";"
+            + "var style=document.createElement('style');"
+            + "style.textContent=s+'{display:none!important;visibility:hidden!important}';"
             + "(document.head||document.documentElement).appendChild(style);"
             + "})();";
 
