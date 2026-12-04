@@ -12,7 +12,7 @@ function ToBlank() {
 function ToBlankLoop() {
     if (ToBlank()) {
         window.addEventListener("scroll", ToBlank);
-        window.java.toast("ToBlank OK");
+        /*window.java.toast("ToBlank OK");*/
         SetQuality();
         return;
     }
@@ -82,7 +82,7 @@ function SetQuality() {
     /*window.java.toast("SetQuality 2: " + new Date().toLocaleString());*/
     if (movie_player != null) {
         movie_player.setPlaybackQualityRange("hd720");
-        window.java.toast("SetQuality 3");
+        window.java.toast("SetQuality\n" + new Date().toLocaleString());
         /*clearInterval(timer2);*/
         return;
     }
