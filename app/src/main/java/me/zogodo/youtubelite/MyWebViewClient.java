@@ -59,7 +59,12 @@ public class MyWebViewClient extends WebViewClient
             "youtube.com/api/stats/ads",
             "youtube.com/youtubei/v1/player/ad_break",
             "ads.youtube.com",
-            "youtube.com/api/stats/qoe"
+            "youtube.com/api/stats/qoe",
+            // XVideos 和 Pornhub 共用的广告网络
+            "trafficjunky.net",
+            "exoclick.com",
+            "juicyads.com",
+            "adserver."
     };
 
     @Override
@@ -125,8 +130,24 @@ public class MyWebViewClient extends WebViewClient
                     + finishedUrl + " -> " + currentUrl);
             return;
         }
-        view.evaluateJavascript(MyWebView.myJs + "\n;'ZL_OK';", null);
+        view.evaluateJavascript(MyWebView.myJs + "\n;" + ADULT_SITE_AD_FILTER_JS + "\n;'ZL_OK';", null);
     }
+
+    /* EasyList cosmetic filters are not evaluated by this app; hide common ad slots
+       on the two requested sites. A MutationObserver covers dynamically inserted ads. */
+    private static final String ADULT_SITE_AD_FILTER_JS = "(function(){"
+            + "var h=location.hostname.toLowerCase();"
+            // XVideos 页面广告元素选择器
+            + "var xv='xvideos.com';"
+            // Pornhub 页面广告元素选择器
+            + "var ph='pornhub.com';"
+            + "if(!(h===xv||h.endsWith('.'+xv)||h===ph||h.endsWith('.'+ph)))return;"
+            + "var s='[id^=\\\"ad\\\" i],[class*=\\\"-ad-\\\" i],[class*=\\\"advert\\\" i],[id*=\\\"advert\\\" i],"
+            + "iframe[src*=\\\"trafficjunky\\"],iframe[src*=\\\"exoclick\\"],iframe[src*=\\\"juicyads\\"],"
+            + "[class*=\\\"ad-link\\"],[id*=\\\"adcontainer\\" i],[class*=\\\"ad-container\\" i]';"
+            + "var style=document.createElement('style');style.textContent=s+'{display:none!important;visibility:hidden!important}';"
+            + "(document.head||document.documentElement).appendChild(style);"
+            + "})();";
 
     /* 去掉 #锚点再比较，避免因 fragment 不同误判为换页 */
     private static boolean sameDocument(String a, String b)
