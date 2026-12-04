@@ -63,6 +63,13 @@ public class MyWebViewClient extends WebViewClient
             "ads.youtube.com",
             "youtube.com/api/stats/qoe",
 
+            // XVideos 和 Pornhub 共用的广告网络
+            "trafficjunky.net",
+            "exoclick.com",
+            "juicyads.com",
+            "adserver.",
+
+            /*
             // ---- XVideos / Pornhub 专用广告域名 ----
             "ads.xvideos.com",
             "xvideos.com/ads",                     // xvideos 站内广告位/接口
@@ -111,6 +118,7 @@ public class MyWebViewClient extends WebViewClient
             "teads.tv",
             "amazon-adsystem.com",
             "media.net"
+            */
     };
 
     @Override
